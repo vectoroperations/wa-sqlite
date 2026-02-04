@@ -1,0 +1,3 @@
+[submodule "crsql"]
+	path = crsql
+	url = https://github.com/vectoroperations/cr-sqlite.git
