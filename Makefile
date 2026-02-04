@@ -10,14 +10,14 @@ EXTENSION_FUNCTIONS_SHA3 = ee39ddf5eaa21e1d0ebcbceeab42822dd0c4f82d8039ce173fd48
 dir.crsql := ./crsql/core/src
 
 CFILES_EXTRA = \
-	core_init.c \
 	crsqlite.c \
 	changes-vtab.c \
 	ext-data.c
 
 # source files
+# sqlite3-extra.c = sqlite3.c + core_init.c (core_init needs sqlite3 types)
 CFILES = \
-	sqlite3.c \
+	sqlite3-extra.c \
 	extension-functions.c \
 	main.c \
 	libauthorizer.c \
@@ -172,6 +172,9 @@ deps/$(SQLITE_VERSION)/sqlite3.h deps/$(SQLITE_VERSION)/sqlite3.c:
 	mkdir -p deps/$(SQLITE_VERSION)
 	(cd deps/$(SQLITE_VERSION); ../../cache/$(SQLITE_VERSION)/configure --enable-all && make sqlite3.c)
 
+deps/$(SQLITE_VERSION)/sqlite3-extra.c: deps/$(SQLITE_VERSION)/sqlite3.c $(dir.crsql)/core_init.c
+	cat $^ > $@
+
 deps/$(EXTENSION_FUNCTIONS): cache/$(EXTENSION_FUNCTIONS)
 	mkdir -p deps
 	openssl dgst -sha3-256 -r cache/$(EXTENSION_FUNCTIONS) | sed -e 's/\s.*//' > deps/sha3
@@ -196,10 +199,12 @@ tmp/obj/dist/%.o: %.c
 ## cr-sqlite Rust bitcode
 FORCE: ;
 
+$(RS_DEBUG_BC): export CRSQLITE_COMMIT_SHA = $(shell cd crsql && git rev-parse HEAD)
 $(RS_DEBUG_BC): FORCE
 	cd $(RS_LIB_DIR); \
 	RUSTFLAGS="--emit=llvm-bc -C linker=/usr/bin/true" cargo build --features static,omit_load_extension -Z build-std=panic_abort,core,alloc --target $(RS_WASM_TGT)
 
+$(RS_RELEASE_BC): export CRSQLITE_COMMIT_SHA = $(shell cd crsql && git rev-parse HEAD)
 $(RS_RELEASE_BC): FORCE
 	cd $(RS_LIB_DIR); \
 	RUSTFLAGS="--emit=llvm-bc -C linker=/usr/bin/true" cargo build --features static,omit_load_extension --release -Z build-std=panic_abort,core,alloc --target $(RS_WASM_TGT)
